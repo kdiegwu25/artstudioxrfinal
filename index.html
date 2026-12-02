@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+    <meta charset="utf-8">
+
+    <title>
+        Spatial Design 
+    </title>
+
+<script
+    src="https://aframe.io/releases/1.8.0/aframe.min.js">
+</script>
+
+<!-- Ceiling Lamp & Interactive Light Switch Components -->
+    <script>
+     AFRAME.registerComponent('room-lamp', {
+        schema: {
+          startOn: { type: 'boolean', default: false },
+          lightColor: { type: 'color', default: '#FFD9A0' },
+          bulbColor: { type: 'color', default: '#FFF8E8' },
+          intensity: { type: 'number', default: 18 }
+        },
+        init: function () {
+          const group = new THREE.Group();
+
+          const cord = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.015, 0.015, 1.8, 8),
+            new THREE.MeshStandardMaterial({ color: '#222222', roughness: 0.6 })
+          );
+          cord.position.set(0, -0.9, 0);
+          group.add(cord);
+
+          const shade = new THREE.Mesh(
+            new THREE.ConeGeometry(0.55, 0.45, 32, 1, true),
+            new THREE.MeshStandardMaterial({ color: '#2F2F2F', side: THREE.DoubleSide, roughness: 0.5 })
+          );
+          shade.position.set(0, -1.9, 0);
+          group.add(shade);
+
+          this.offColor = new THREE.Color('#FFF8E8');
+          this.onColor = new THREE.Color(this.data.bulbColor);
+          this.isBlack = (this.onColor.r === 0 && this.onColor.g === 0 && this.onColor.b === 0);
+
+          // Inner white glowing core (creates the white shade inside the bulb)
+          this.core = new THREE.Mesh(
+            new THREE.SphereGeometry(0.085, 16, 12),
+            new THREE.MeshBasicMaterial({
+              color: '#FFFFFF',
+              transparent: true,
+              opacity: 0
+            })
+          );
+          this.core.position.set(0, -2.05, 0);
+          group.add(this.core);
+
+          // Outer bulb glass (solid white when off, translucent color when on)
+          this.bulb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 16, 12),
+            new THREE.MeshStandardMaterial({
+              color: this.offColor.clone(),
+              emissive: this.onColor,
+              emissiveIntensity: 0,
+              transparent: true,
+              opacity: 1
+            })
+          );
+          this.bulb.position.set(0, -2.05, 0);
+          group.add(this.bulb);
+
+          // Room point light
+          this.lamp = new THREE.PointLight(this.data.lightColor, 0, 0, 2);
+          this.lamp.position.set(0, -2.2, 0);
+          this.lamp.castShadow = true;
+          this.lamp.shadow.mapSize.set(1024, 1024);
+          group.add(this.lamp);
+
+          this.el.setObject3D('lamp', group);
+
+          const renderer = this.el.sceneEl.renderer;
+          if (renderer) {
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          }
+
+          this.level = this.data.startOn ? 1 : 0;
+          this.target = this.level;
+          this.applyLighting(this.level);
+        },
+
+        setLights: function (on) {
+          this.target = on ? 1 : 0;
+        },
+
+       applyLighting: function (L) {
+          this.lamp.intensity = this.data.intensity * L;
+          this.bulb.material.emissiveIntensity = 0.85 * L; // Keeps pastel pink from blowing out to white
+          this.bulb.material.color.lerpColors(this.offColor, this.onColor, L);
+
+          if (!this.isBlack) {
+            this.bulb.material.opacity = 1 - (0.25 * L); // Lets more of the pink outer shell show
+            this.core.material.opacity = 0.55 * L;       // Soft white center instead of overpowering it
+          } else {
+            this.bulb.material.opacity = 1;
+            this.core.material.opacity = 0;
+          }
+        },
+
+        tick: function (time, delta) {
+          if (!delta || this.level === this.target) return;
+          const step = delta / 150;
+          this.level = this.target > this.level
+            ? Math.min(this.target, this.level + step)
+            : Math.max(this.target, this.level - step);
+          this.applyLighting(this.level);
+        }
+      });
+
+      const SWITCH_TILT = 0.45;
+
+      AFRAME.registerComponent('light-switch', {
+        schema: {
+          target: { type: 'selector' }
+        },
+        init: function () {
+          const plastic = new THREE.MeshStandardMaterial({ color: '#F5F2EA', roughness: 0.35 });
+          const group = new THREE.Group();
+
+          const plate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.02), plastic);
+          plate.castShadow = true;
+          plate.receiveShadow = true;
+          group.add(plate);
+
+          this.hinge = new THREE.Group();
+          this.hinge.position.z = 0.015;
+          group.add(this.hinge);
+
+          const lever = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.03, 0.07), plastic);
+          lever.position.z = 0.035;
+          lever.castShadow = true;
+          this.hinge.add(lever);
+
+          this.led = new THREE.Mesh(
+            new THREE.SphereGeometry(0.012, 8, 6),
+            new THREE.MeshBasicMaterial({ color: '#FF8A2A' })
+          );
+          this.led.position.set(0, -0.09, 0.015);
+          group.add(this.led);
+
+          this.el.setObject3D('mesh', group);
+
+          this.on = false;
+          this.angle = SWITCH_TILT;
+          this.hinge.rotation.x = this.angle;
+
+          this.el.addEventListener('click', () => this.flip(!this.on));
+        },
+
+        flip: function (on) {
+          this.on = on;
+          this.angle = on ? -SWITCH_TILT : SWITCH_TILT;
+          this.led.visible = !on;
+
+          if (this.data.target && this.data.target.components['room-lamp']) {
+            this.data.target.components['room-lamp'].setLights(on);
+          }
+        },
+
+        tick: function (time, delta) {
+          if (!delta) return;
+          const rest = this.on ? -SWITCH_TILT : SWITCH_TILT;
+          this.angle += (rest - this.angle) * Math.min(1, delta / 60);
+          this.hinge.rotation.x = this.angle;
+        }
+      });
+      AFRAME.registerComponent('fix-material', {
+        init: function () {
+          this.el.addEventListener('model-loaded', () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+            mesh.traverse((node) => {
+              if (node.isMesh && node.material) {
+                // Give each stand its own independent material
+                node.material = node.material.clone();
+                node.material.metalness = 0;
+                node.material.roughness = 0.85;
+
+                // Replace the dropped wood texture with a solid wood color
+                if (node.material.map) {
+                  node.material.map = null;
+                  node.material.color.set('#B89B7A');
+                }
+                node.material.needsUpdate = true;
+              }
+            });
+          });
+        }
+      });
+      AFRAME.registerComponent('clone-model', {
+        schema: {
+          target: { type: 'selector' }
+        },
+        init: function () {
+          const target = this.data.target;
+          if (!target) return;
+
+          const copyMesh = () => {
+            const sourceMesh = target.getObject3D('mesh');
+            if (!sourceMesh) return;
+            this.el.setObject3D('mesh', sourceMesh.clone());
+          };
+
+          if (target.getObject3D('mesh')) {
+            copyMesh();
+          } else {
+            target.addEventListener('model-loaded', copyMesh);
+          }
+        }
+      });
+
+      // Music Panel Controller
+      const galleryPlayer = {
+        currentAudio: null,
+        currentName: 'None',
+
+        playTrack: function (trackId, label) {
+          if (this.currentAudio) {
+            this.currentAudio.pause();
+            this.currentAudio.currentTime = 0;
+          }
+          const nextAudio = document.querySelector(trackId);
+          if (!nextAudio) return;
+
+          nextAudio.loop = true;
+          nextAudio.play();
+          this.currentAudio = nextAudio;
+          this.currentName = label;
+          this.updateStatus('Playing: ' + label);
+        },
+
+        pause: function () {
+          if (this.currentAudio) {
+            this.currentAudio.pause();
+            this.updateStatus('Paused: ' + this.currentName);
+          }
+        },
+
+        resume: function () {
+          if (this.currentAudio) {
+            this.currentAudio.play();
+            this.updateStatus('Playing: ' + this.currentName);
+          } else {
+            this.playTrack('#track1', 'Track 1');
+          }
+        },
+
+        skip: function (seconds) {
+          if (!this.currentAudio) return;
+          const duration = this.currentAudio.duration || 0;
+          let newTime = this.currentAudio.currentTime + seconds;
+          if (newTime < 0) newTime = 0;
+          if (duration && newTime > duration) newTime = duration - 1;
+          this.currentAudio.currentTime = newTime;
+        },
+
+        updateStatus: function (text) {
+          const statusEl = document.querySelector('#music-status');
+          if (statusEl) statusEl.setAttribute('value', text);
+        }
+      };
+
+      AFRAME.registerComponent('music-btn', {
+        schema: {
+          action: { type: 'string' },
+          track: { type: 'string', default: '' },
+          label: { type: 'string', default: '' }
+        },
+        init: function () {
+          this.el.addEventListener('click', () => {
+            const action = this.data.action;
+            if (action === 'select') galleryPlayer.playTrack(this.data.track, this.data.label);
+            if (action === 'pause') galleryPlayer.pause();
+            if (action === 'resume') galleryPlayer.resume();
+            if (action === 'back') galleryPlayer.skip(-10);
+            if (action === 'forward') galleryPlayer.skip(10);
+          });
+        }
+      });
+
+      // ===== INTERACTIVE PAINTING SYSTEM =====
+      const paintState = {
+        color: '#E53935',
+        size: 10,
+        isEraser: false
+      };
+
+      // Makes an easel's canvas paintable via mouse or VR laser
+      AFRAME.registerComponent('paint-easel', {
+        init: function () {
+          this.canvas = document.createElement('canvas');
+          this.canvas.width = 512;
+          this.canvas.height = 512;
+          this.ctx = this.canvas.getContext('2d');
+          this.clearCanvas();
+
+          this.texture = new THREE.CanvasTexture(this.canvas);
+          this.texture.flipY = false;
+          this.isDrawing = false;
+          this.activeCursor = null;
+          this.lastPoint = null;
+
+          // Attach the paintable texture to the easel's white canvas mesh
+          this.el.addEventListener('model-loaded', () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+            mesh.traverse((node) => {
+              if (node.isMesh && node.material && !node.material.map) {
+                // Skip the brown wood legs that fix-material colored
+                const hex = node.material.color.getHexString();
+                if (hex !== 'b89b7a') {
+                  node.material = new THREE.MeshStandardMaterial({
+                    map: this.texture,
+                    roughness: 0.9,
+                    metalness: 0
+                  });
+                  node.userData.isPaintCanvas = true;
+                }
+              }
+            });
+          });
+
+          // Start painting on click / VR trigger press
+          this.el.addEventListener('mousedown', (evt) => {
+            const intersection = evt.detail && evt.detail.intersection;
+            if (!intersection || !intersection.uv) return;
+
+            this.isDrawing = true;
+            this.activeCursor = evt.detail.cursorEl;
+            this.lastPoint = this.uvToCanvas(intersection.uv);
+            this.drawDot(this.lastPoint.x, this.lastPoint.y);
+
+            // Lock laptop camera while dragging on the canvas
+            const cam = document.querySelector('a-camera');
+            if (cam) cam.setAttribute('look-controls', 'enabled', false);
+          });
+
+          // Stop painting when mouse or VR trigger is released
+          const stopDrawing = () => {
+            if (!this.isDrawing) return;
+            this.isDrawing = false;
+            this.activeCursor = null;
+            this.lastPoint = null;
+
+            const cam = document.querySelector('a-camera');
+            if (cam) cam.setAttribute('look-controls', 'enabled', true);
+          };
+
+          window.addEventListener('mouseup', stopDrawing);
+          this.el.addEventListener('mouseup', stopDrawing);
+          this.el.sceneEl.addEventListener('triggerup', stopDrawing);
+        },
+
+        uvToCanvas: function (uv) {
+          return {
+            x: uv.x * this.canvas.width,
+            y: uv.y * this.canvas.height
+          };
+        },
+
+        drawDot: function (x, y) {
+          const ctx = this.ctx;
+          ctx.fillStyle = paintState.isEraser ? '#F5F5F0' : paintState.color;
+          ctx.beginPath();
+          ctx.arc(x, y, paintState.isEraser ? paintState.size * 1.5 : paintState.size, 0, Math.PI * 2);
+          ctx.fill();
+          this.texture.needsUpdate = true;
+        },
+
+        drawLine: function (p1, p2) {
+          const ctx = this.ctx;
+          ctx.strokeStyle = paintState.isEraser ? '#F5F5F0' : paintState.color;
+          ctx.lineWidth = (paintState.isEraser ? paintState.size * 1.5 : paintState.size) * 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+          this.texture.needsUpdate = true;
+        },
+
+        clearCanvas: function () {
+          this.ctx.fillStyle = '#F5F5F0';
+          this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+          if (this.texture) this.texture.needsUpdate = true;
+        },
+
+        tick: function () {
+          if (!this.isDrawing || !this.activeCursor) return;
+          const raycaster = this.activeCursor.components.raycaster;
+          if (!raycaster) return;
+
+          const hit = raycaster.getIntersection(this.el);
+          if (!hit || !hit.uv) {
+            this.lastPoint = null;
+            return;
+          }
+
+          const pt = this.uvToCanvas(hit.uv);
+          if (this.lastPoint) {
+            this.drawLine(this.lastPoint, pt);
+          } else {
+            this.drawDot(pt.x, pt.y);
+          }
+          this.lastPoint = pt;
+        }
+      });
+
+      // Builds a 3D wooden palette stand with 8 colors, brush sizes, eraser, and clear button
+      AFRAME.registerComponent('paint-palette', {
+        schema: {
+          target: { type: 'selector' }
+        },
+        init: function () {
+          const el = this.el;
+
+          // Wooden pedestal leg & base
+          const base = document.createElement('a-cylinder');
+          base.setAttribute('radius', '0.18');
+          base.setAttribute('height', '0.04');
+          base.setAttribute('position', '0 0.02 0');
+          base.setAttribute('color', '#5C4033');
+          el.appendChild(base);
+
+          const pole = document.createElement('a-cylinder');
+          pole.setAttribute('radius', '0.03');
+          pole.setAttribute('height', '0.92');
+          pole.setAttribute('position', '0 0.48 0');
+          pole.setAttribute('color', '#5C4033');
+          el.appendChild(pole);
+
+          // Angled wooden palette board
+          const board = document.createElement('a-entity');
+          board.setAttribute('position', '0 0.98 0');
+          board.setAttribute('rotation', '-35 0 0');
+          el.appendChild(board);
+
+          const wood = document.createElement('a-box');
+          wood.setAttribute('width', '0.58');
+          wood.setAttribute('height', '0.42');
+          wood.setAttribute('depth', '0.025');
+          wood.setAttribute('color', '#C89F72');
+          board.appendChild(wood);
+
+          // Active color indicator dot at top
+          const indicator = document.createElement('a-cylinder');
+          indicator.setAttribute('radius', '0.025');
+          indicator.setAttribute('height', '0.02');
+          indicator.setAttribute('rotation', '90 0 0');
+          indicator.setAttribute('position', '0 0.16 0.02');
+          indicator.setAttribute('color', paintState.color);
+          board.appendChild(indicator);
+
+          // 8 Standard Paint Colors (2 rows of 4)
+          const colors = [
+            { hex: '#E53935', x: -0.21, y: 0.08 }, // Red
+            { hex: '#FB8C00', x: -0.07, y: 0.08 }, // Orange
+            { hex: '#FDD835', x:  0.07, y: 0.08 }, // Yellow
+            { hex: '#43A047', x:  0.21, y: 0.08 }, // Green
+            { hex: '#1E88E5', x: -0.21, y: -0.02 }, // Blue
+            { hex: '#8E24AA', x: -0.07, y: -0.02 }, // Purple
+            { hex: '#1A1A1A', x:  0.07, y: -0.02 }, // Black
+            { hex: '#FFFFFF', x:  0.21, y: -0.02 }  // White
+          ];
+
+          colors.forEach((c) => {
+            const blob = document.createElement('a-cylinder');
+            blob.setAttribute('class', 'clickable');
+            blob.setAttribute('radius', '0.04');
+            blob.setAttribute('height', '0.02');
+            blob.setAttribute('rotation', '90 0 0');
+            blob.setAttribute('position', `${c.x} ${c.y} 0.02`);
+            blob.setAttribute('color', c.hex);
+            blob.addEventListener('click', () => {
+              paintState.color = c.hex;
+              paintState.isEraser = false;
+              indicator.setAttribute('color', c.hex);
+            });
+            board.appendChild(blob);
+          });
+
+          // Helper for small tool buttons on the bottom row
+          const makeBtn = (label, x, width, bgColor, onClick) => {
+            const btn = document.createElement('a-box');
+            btn.setAttribute('class', 'clickable');
+            btn.setAttribute('width', width);
+            btn.setAttribute('height', '0.07');
+            btn.setAttribute('depth', '0.02');
+            btn.setAttribute('position', `${x} -0.13 0.02`);
+            btn.setAttribute('color', bgColor);
+            btn.addEventListener('click', onClick);
+
+            const txt = document.createElement('a-text');
+            txt.setAttribute('value', label);
+            txt.setAttribute('align', 'center');
+            txt.setAttribute('position', '0 0 0.015');
+            txt.setAttribute('width', '0.55');
+            txt.setAttribute('color', '#FFFFFF');
+            btn.appendChild(txt);
+            board.appendChild(btn);
+          };
+
+          // Brush Sizes: S, M, L
+          makeBtn('S', -0.23, 0.07, '#374151', () => { paintState.size = 5; });
+          makeBtn('M', -0.14, 0.07, '#374151', () => { paintState.size = 12; });
+          makeBtn('L', -0.05, 0.07, '#374151', () => { paintState.size = 24; });
+
+          // Eraser
+          makeBtn('ERASE', 0.07, 0.13, '#F472B6', () => {
+            paintState.isEraser = true;
+            indicator.setAttribute('color', '#F5F5F0');
+          });
+
+          // Clear Canvas (clears this specific easel)
+          makeBtn('CLEAR', 0.21, 0.13, '#DC2626', () => {
+            if (this.data.target && this.data.target.components['paint-easel']) {
+              this.data.target.components['paint-easel'].clearCanvas();
+            }
+          });
+        }
+      });
+    </script>
+    
+</head>
+
+<body>
+
+<a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable" shadow="type: pcfsoft">
+
+    
+<a-assets>
+    <!-- Paintings -->
+    <a-asset-item id="saintJermome" src="/Assets/Images/Saint Jermome Writing.webp"></a-asset-item>
+    <a-asset-item id="waterLiles" src="/Assets/Images/Claude Monet. Water Lilies. 1840 - 1926. Oil on canvas..jpg"></a-asset-item>
+    <a-asset-item id="youngwomenSewing" src="Assets/Images/Young Women sewing .jpg"></a-asset-item>
+    <a-asset-item id="st.francisMeditation" src="Assets/Images/St. Francis in Meditation.png"></a-asset-item>
+    <a-asset-item id="sunLight" src="Assets/Images/Waterloo Bridge, Sunlight Effect.jpg"></a-asset-item>
+    <a-asset-item id="lightbetweenStorm" src="Assets/Images/The light bewteen storms (Cecile de Villiers).avif"></a-asset-item>
+    <a-asset-item id="twoSisters" src="Assets/Images/Two Sisters On the Terrace.jpg"></a-asset-item>
+    <a-asset-item id="womenPiano" src="Assets/Images/Woman at the Piano 1937.jpg"></a-asset-item>
+    <a-asset-item id="rushHour" src="Assets/Images/“Rush Hour” Robert Lyn Nelson.webp"></a-asset-item>
+    <a-asset-item id="starryNight" src="Assets/Images/“The Starry Night” by Vincent van Gogh at MOMA .jpg"></a-asset-item>
+    <a-asset-item id="penitentMagdalen" src="Assets/Images/The Penitent Magdalen.jpeg"></a-asset-item>
+    <a-asset-item id="vanitasStill-life" src="Assets/Images/Vanitas Still-life by Maria van Oosterwjick.jpg"></a-asset-item>
+    <a-asset-item id="still-Life" src="Assets/Images/Vanitas Still Life (David Bailly).jpg"></a-asset-item>
+    <a-asset-item id="pineApple" src="Assets/Images/Jan Frans van Dael, Still Life of Flowers in a Vase with a Pineapple, Peaches, and Grapes on a.webp"></a-asset-item>
+    <a-asset-item id="butterFly" src="Assets/Images/Ambrosius Bosschaert the Elder, A Still Life of Flowers in a Glass Flask on a Marble Ledge,.webp"></a-asset-item>
+    <a-asset-item id="abductionOfEuropa" src="Assets/Images/Noël-Nicolas Coypel- The Abduction of Europa, 1726–172.jpg"></a-asset-item>
+    <a-asset-item id="dishwithPeaches" src="Assets/Images/Dish with Peaches and Pears by Fede Galizia.jpg"></a-asset-item>
+    <a-asset-item id="ballerina" src="Assets/Images/Ballerina .webp"></a-asset-item>
+    <a-asset-item id="boating" src="Assets/Images/Boating Edouard Manet.jpeg"></a-asset-item>
+    <a-asset-item id="ArrivalOftheTrain" src="Assets/Images/Claude Monet. Arrival of the Normandy Train, Gare St.-Lazare. 1877. Oil on canvas. 23 ½ x 31 ½ in..jpg"></a-asset-item>
+    <a-asset-item id="cliffWalk" src="Assets/Images/Cliff Walk at Pourville.jpg"></a-asset-item>
+    <a-asset-item id="thegirlbytheWindow" src="Assets/Images/The Girl by the Window.jpg"></a-asset-item>
+    <a-asset-item id="river" src="Assets/Images/River .jpg"></a-asset-item>
+    <a-asset-item id="womenwithparasol" src="Assets/Images/Women with a parasol.jpg"></a-asset-item>
+    <a-asset-item id="TheBridgeatArgenteuil" src="Assets/Images/The Bridge at Argenteuil Jan 24 1983.jpg"></a-asset-item>
+    <a-asset-item id="childBath" src="Assets/Images/The Child’s Bath.jpg"></a-asset-item>
+    <a-asset-item id="TheBeachatSainte-Adresse" src="Assets/Images/The Beach at Sainte-Adresse.jpg"></a-asset-item>
+    <a-asset-item id="acityPark" src="Assets/Images/a city park .jpg"></a-asset-item>
+    <a-asset-item id="poppyField" src="Assets/Images/Poppy field (Giverny).jpg"></a-asset-item>
+    <a-asset-item id="wheatField" src="Assets/Images/Wheatfield with Crows.webp"></a-asset-item>
+    <a-asset-item id="Jo, La Belle Irlandaise" src="Assets/Images/Jo, La Belle Irlandaise.jpeg"></a-asset-item>
+    <a-asset-item id="thenightWanderer" src="Assets/Images/the Night Wanderer.jpg"></a-asset-item>
+    <a-asset-item id="thebanjoLesson" src="Assets/Images/Henry Ossawa Tanner, The Banjo Lesson.jpg"></a-asset-item>
+    <a-asset-item id="kissWindow" src="Assets/Images/The Kiss by Edvard Munch 1892.jpg"></a-asset-item>
+    <a-asset-item id="monaLisa" src="Assets/Images/mona lisa.webp"></a-asset-item>
+    <a-asset-item id="pearlEarring" src="Assets/Images/Girl with a Pearl Earring.jpg"></a-asset-item>
+
+    <!-- Gallery Furniture -->
+    <a-asset-item id="sculptureModel" src="/Assets/Models /Scultpure platform .gltf"></a-asset-item>
+    <a-asset-item id="paintingStool" src="Assets/Models /Painting Stool New.gltf"></a-asset-item>
+    <a-asset-item id= "artChair" src="/Assets/Models /Art Chair.gltf"></a-asset-item>
+    <a-asset-item id="paintingStand" src="/Assets/Models /painting stand.gltf"></a-asset-item>
+
+
+    <!-- Piano Music Tracks -->
+    <audio id="soloviolinClassical" src="/Assets/Audio/Solo Violin Classical.mp3" preload="auto" loop></audio>
+    <audio id="Ethereal" src="/Assets/Audio/Ethereal.mp3" preload="auto" loop></audio>
+    <audio id="starrynightAudio" src="/Assets/Audio/Starry Night.mp3" preload="auto" loop></audio>
+    <audio id="clairdeLune" src="/Assets/Audio/Clair de Lune.mp3" preload="auto" loop></audio>
+
+
+    <!-- Painting Image Textures -->
+    <img id="mementoMori" src="/Assets/Images/Memento Mori Painting .jpg">
+    <img id="sunRise" src="/Assets/Images/Sunrise.webp">
+    <img id="saintJermome" src="/Assets/Images/Saint Jermome Writing.webp">
+    <img id="waterLiles" src="/Assets/Images/Claude Monet. Water Lilies. 1840 - 1926. Oil on canvas..jpg">
+    <img id="youngwomenSewing" src="/Assets/Images/Young Women sewing .jpg">
+    <img id="st.francisMeditation" src="/Assets/Images/St. Francis in Meditation.png">
+    <img id="sunLight" src="/Assets/Images/Waterloo Bridge, Sunlight Effect.jpg">
+    <img id="twoSisters" src="/Assets/Images/Two Sisters On the Terrace.jpg">
+    <img id="womenPiano" src="/Assets/Images/Woman at the Piano 1937.jpg">
+    <img id="rushHour" src="/Assets/Images/“Rush Hour” Robert Lyn Nelson.webp">
+    <img id="starryNight" src="/Assets/Images/“The Starry Night” by Vincent van Gogh at MOMA .jpg">
+    <img id="penitentMagdalen" src="/Assets/Images/The Penitent Magdalen.jpeg">
+    <img id="vanitasStill-life" src="/Assets/Images/Vanitas Still-life by Maria van Oosterwjick.jpg">
+    <img id="still-Life" src="/Assets/Images/Vanitas Still Life (David Bailly).jpg">
+    <img id="pineApple" src="/Assets/Images/Jan Frans van Dael, Still Life of Flowers in a Vase with a Pineapple, Peaches, and Grapes on a.webp">
+    <img id="butterFly" src="/Assets/Images/Ambrosius Bosschaert the Elder, A Still Life of Flowers in a Glass Flask on a Marble Ledge,.webp">
+    <img id="dishwithPeaches" src="/Assets/Images/Dish with Peaches and Pears by Fede Galizia.jpg">
+    <img id="floorWood" src="/Assets/Images/Herringbone Parquet Teak Floor Albedo.tif">
+    <img id="abductionOfEuropa" src="/Assets/Images/Noël-Nicolas Coypel- The Abduction of Europa, 1726–172.jpg">
+    <img id="ballerina" src="/Assets/Images/Ballerina .webp">
+    <img id="boating" src="/Assets/Images/Boating Edouard Manet.jpeg">
+    <img id="ArrivalOftheTrain" src="/Assets/Images/Claude Monet. Arrival of the Normandy Train, Gare St.-Lazare. 1877. Oil on canvas. 23 ½ x 31 ½ in..jpg">
+    <img id="cliffWalk" src="/Assets/Images/Cliff Walk at Pourville.jpg">
+    <img id="thegirlbytheWindow" src="/Assets/Images/The Girl by the Window.jpg">
+    <img id="river" src="/Assets/Images/River .jpg">
+    <img id="womenwithparasol" src="/Assets/Images/Women with a parasol.jpg">
+    <img id="TheBridgeatArgenteuil" src="/Assets/Images/The Bridge at Argenteuil Jan 24 1983.jpg">
+    <img id="childBath" src="/Assets/Images/The Child’s Bath.jpg">
+    <img id="TheBeachatSainte-Adresse" src="/Assets/Images/The Beach at Sainte-Adresse.jpg">
+    <img id="acityPark" src="/Assets/Images/a city park .jpg">
+    <img id="poppyField" src="/Assets/Images/Poppy field (Giverny).jpg">
+    <img id="wheatField" src="/Assets/Images/Wheatfield with Crows.webp">
+    <img id="Jo, La Belle Irlandaise" src="/Assets/Images/Jo, La Belle Irlandaise.jpeg">
+    <img id="thenightWanderer" src="/Assets/Images/the Night Wanderer.jpg">
+    <img id="thebanjoLesson" src="/Assets/Images/Henry Ossawa Tanner, The Banjo Lesson.jpg">
+    <img id="kissWidow" src="/Assets/Images/The Kiss by Edvard Munch 1892.jpg">
+    <img id="monaLisa" src="/Assets/Images/mona lisa.webp">
+    <img id="pearlEarring" src="/Assets/Images/Girl with a Pearl Earring.jpg">
+</a-assets>
+
+<!-- Starting Camera Position (Next to Light Switches) -->
+<a-entity id="rig" position="0 0 -4.5" rotation="0 180 0">
+  <a-camera position="0 1.6 0"></a-camera>
+  <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
+  <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
+</a-entity>
+
+<!-- ===== GLOBAL AMBIENT & MOOD LIGHTING ===== -->
+    <a-light type="hemisphere" color="#9FB4FF" ground-color="#3A3A4A" intensity="0.4"></a-light>
+    <a-light type="ambient" color="#FFFDF9" intensity="0.2"></a-light>
+
+<!-- Floor -->
+<a-plane
+    position="0 0 -5"
+    rotation="-90 0 0"
+    width="22"
+    height="20"
+    material="src: #floorWood; repeat: 11 10; roughness: 0.85"
+    shadow="receive: true">
+</a-plane>
+
+<!--(Outer Perimeter Wall Section)-->
+
+<!-- Back Wall -->
+    <a-plane
+        position="0 4 -15"
+        width="22" 
+        height="8"
+        color="#45545C"
+        side="double"
+        shadow="receive: true">
+    </a-plane>  
+
+    <!-- Front Wall (Behind Starting Camera) -->
+    <a-plane
+        position="0 4 5"
+        width="22" 
+        height="8"
+        color="#45545C"
+        side="double"
+        shadow="receive: true">
+    </a-plane>
+
+<!-- Left Outer Wall -->
+    <a-plane
+        position="-11 4 -5"
+        rotation="0 90 0"
+        width="20" 
+        height="8"
+        color="#45545C"
+        side="double"
+        shadow="receive: true">
+    </a-plane>
+
+<!-- right Outer Wall -->
+
+<a-plane
+    position = "11 4 -5"
+    rotation = "0 -90 0"
+    width = "20" 
+    height = "8"
+    color = "#45545C"
+    side="double"
+    shadow="receive: true">
+</a-plane>  
+
+<!--(ceiling section)-->
+
+<a-plane
+    position = "0 8 -5"
+    rotation = "90 0 0"
+    width = "22"
+    height = "20"
+    color = "#45545C">
+</a-plane>
+ 
+
+<!-- Left Wall (left Center Partition Walls) -->
+
+<a-plane
+    position = "-6 4 -5"
+    width = "10" 
+    height = "8"
+    color = "#45545C"
+    side="double"
+    shadow="receive: true">
+</a-plane>  
+
+<!-- Right Wall (Right Center Partition Walls) -->
+
+<a-plane
+    position = "6 4 -5"
+    width = "10" 
+    height = "8"
+    color = "#45545C"
+    side="double"
+    shadow="receive: true">
+</a-plane>  
+
+<!-- ===== 4 CEILING LAMPS ===== -->
+<a-entity id="lamp-front-left" position="-6 8 0" room-lamp="lightColor: #FEC774; bulbColor: #00D7FE"></a-entity>
+<a-entity id="lamp-front-right" position="6 8 0" room-lamp="lightColor: #49D3F9; bulbColor: #FF9EFF"></a-entity>
+<a-entity id="lamp-back-left" position="-6 8 -10" room-lamp="lightColor: #0073D1; bulbColor: #F4EEB2; intensity: 38"></a-entity>
+<a-entity id="lamp-back-right" position="6 8 -10" room-lamp="lightColor: #1C45E6; bulbColor: #FF33CC; intensity: 38"></a-entity>
+
+    <!-- ===== 4 LIGHT SWITCHES ===== -->
+    <a-entity class="clickable" position="-1.6 1.5 -4.95" rotation="0 0 0" light-switch="target: #lamp-front-left"></a-entity>
+    <a-entity class="clickable" position="1.6 1.5 -4.95" rotation="0 0 0" light-switch="target: #lamp-front-right"></a-entity>
+    <a-entity class="clickable" position="-1.6 1.5 -5.05" rotation="0 180 0" light-switch="target: #lamp-back-left"></a-entity>
+    <a-entity class="clickable" position="1.6 1.5 -5.05" rotation="0 180 0" light-switch="target: #lamp-back-right"></a-entity>
+
+<!-- ===== MUSIC PANEL (Next to Front-Left Light Switch) ===== -->
+<a-entity id="music-panel" position="-2.25 1.5 -4.95" rotation="0 0 0">
+    <!-- Backing Board -->
+    <a-box width="0.86" height="0.58" depth="0.03" color="#1E2428" shadow="cast: true; receive: true"></a-box>
+
+    <!-- Title & Status Text -->
+    <a-text value="GALLERY AUDIO" position="0 0.22 0.02" align="center" width="1.1" color="#FFFFFF"></a-text>
+    <a-text id="music-status" value="Select a track" position="0 0.14 0.02" align="center" width="0.9" color="#023E8A"></a-text>
+
+    <!-- ROW 1: 4 Track Selection Buttons (Blue) -->
+    <a-box class="clickable" music-btn="action: select; track: #soloviolinClassical; label: Solo Violin Classical" position="-0.30 0.02 0.025" width="0.17" height="0.11" depth="0.02" color="#2563EB">
+        <a-text value="Solo Violin\nClassical" position="0 0 0.015" align="center" width="0.42" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <a-box class="clickable" music-btn="action: select; track: #Ethereal; label: Ethereal" position="-0.10 0.02 0.025" width="0.17" height="0.11" depth="0.02" color="#2563EB">
+        <a-text value="Ethereal" position="0 0 0.015" align="center" width="0.52" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <a-box class="clickable" music-btn="action: select; track: #starrynightAudio; label: Starry Night" position="0.10 0.02 0.025" width="0.17" height="0.11" depth="0.02" color="#2563EB">
+        <a-text value="Starry\nNight" position="0 0 0.015" align="center" width="0.48" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <a-box class="clickable" music-btn="action: select; track: #clairdeLune; label: Clair de Lune" position="0.30 0.02 0.025" width="0.17" height="0.11" depth="0.02" color="#2563EB">
+        <a-text value="Clair de\nLune" position="0 0 0.015" align="center" width="0.48" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <!-- ROW 2: Playback Controls (Color-Coded) -->
+    <!-- Fast-Back (-10s) = Orange -->
+    <a-box class="clickable" music-btn="action: back" position="-0.30 -0.15 0.025" width="0.17" height="0.11" depth="0.02" color="#F59E0B">
+        <a-text value="<< 10s" position="0 0 0.015" align="center" width="0.65" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <!-- Pause = Red -->
+    <a-box class="clickable" music-btn="action: pause" position="-0.10 -0.15 0.025" width="0.17" height="0.11" depth="0.02" color="#EF4444">
+        <a-text value="PAUSE" position="0 0 0.015" align="center" width="0.65" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <!-- Resume = Green -->
+    <a-box class="clickable" music-btn="action: resume" position="0.10 -0.15 0.025" width="0.17" height="0.11" depth="0.02" color="#10B981">
+        <a-text value="RESUME" position="0 0 0.015" align="center" width="0.65" color="#FFFFFF"></a-text>
+    </a-box>
+
+    <!-- Fast-Forward (+10s) = Purple -->
+    <a-box class="clickable" music-btn="action: forward" position="0.30 -0.15 0.025" width="0.17" height="0.11" depth="0.02" color="#8B5CF6">
+        <a-text value="10s >>" position="0 0 0.015" align="center" width="0.65" color="#FFFFFF"></a-text>
+    </a-box>
+</a-entity>
+
+<!-- ===== SCULPTURE PLATFORMS ===== -->
+
+<!-- Back-Left Room (Equally spaced 2.5m apart) -->
+
+<!-- Platform 1: Loads the original model + stone texture -->
+<a-entity id="sculpture-1"
+    gltf-model="#sculptureModel" 
+    position="-8 0 -4.16"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<a-entity clone-model="target: #sculpture-1" 
+    position="-8 0 -6.66"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<a-entity clone-model="target: #sculpture-1" 
+    position="-8 0 -9.16"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<!-- Back-Right Room (Equally spaced 2.5m apart) -->
+<a-entity clone-model="target: #sculpture-1" 
+    position="4 0 -4.16"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<a-entity clone-model="target: #sculpture-1" 
+    position="4 0 -6.66"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<a-entity clone-model="target: #sculpture-1" 
+    position="4 0 -9.16"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<!-- Center Front Wall (Between the two paintings in Rooms 1 & 2) -->
+<a-entity clone-model="target: #sculpture-1" 
+    position="-1.65 0 7.6"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<!-- Center Back Wall (Between Rooms 3 & 4) -->
+<a-entity clone-model="target: #sculpture-1" 
+    position="-1.65 0 -10.6"
+    rotation="0 0 0"
+    scale="1 1 1"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<!-- ===== PAINTING STOOLS (Front-Right Room) ===== -->
+
+<!-- Stool 1: Centered in front of Easel 1 (Partition Wall) -->
+<a-entity id="stool-1"
+    gltf-model="#paintingStool" 
+    position="6 0 -2.6" 
+    rotation="0 0 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- Stool 2: Centered in front of Easel 2 (Right Outer Wall) -->
+<a-entity clone-model="target: #stool-1"
+    position="8.6 0 0" 
+    rotation="0 -90 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- Stool 3: Centered in front of Easel 3 (Front Outer Wall) -->
+<a-entity clone-model="target: #stool-1"
+    position="6 0 2.6" 
+    rotation="0 180 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- ===== PAINTING STOOLS (Front-Left Room) ===== -->
+
+<!-- Stool 1: Centered in front of Easel 4 (Partition Wall) -->
+<a-entity clone-model="target: #stool-1"
+    position="-6 0 -2.6" 
+    rotation="0 0 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- Stool 2: Centered in front of Easel 5 (Left Outer Wall) -->
+<a-entity clone-model="target: #stool-1"
+    position="-8.6 0 0" 
+    rotation="0 90 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- Stool 3: Centered in front of Easel 6 (Front Outer Wall) -->
+<a-entity clone-model="target: #stool-1"
+    position="-6 0 2.6" 
+    rotation="0 180 0" 
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- ===== PAINTING STANDS (Front-Right Room) ===== -->
+<a-entity id="easel-1" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="4.9 -0.20 -3.6" rotation="0 -45 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<a-entity id="easel-2" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="9.6 -0.20 -0.55" rotation="0 -130 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<a-entity id="easel-3" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="7.1 -0.20 3.6" rotation="0 140 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- ===== PAINTING STANDS (Front-Left Room) ===== -->
+<a-entity id="easel-4" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="-7.1 -0.20 -3.6" rotation="0 -45 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<a-entity id="easel-5" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="-9.6 -0.20 0.55" rotation="0 50 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<a-entity id="easel-6" class="clickable" gltf-model="#paintingStand" fix-material paint-easel
+    position="-4.9 -0.20 3.6" rotation="0 140 0" scale="0.30 0.30 0.30" shadow="cast: true; receive: false">
+</a-entity>
+
+<!-- ===== PAINT PALETTE STANDS (Front-Right Room) ===== -->
+<a-entity paint-palette="target: #easel-1" position="6.9 0 -3.6" rotation="0 0 0"></a-entity>
+<a-entity paint-palette="target: #easel-2" position="9.6 0 0.9" rotation="0 -90 0"></a-entity>
+<a-entity paint-palette="target: #easel-3" position="5.1 0 3.6" rotation="0 180 0"></a-entity>
+
+<!-- ===== PAINT PALETTE STANDS (Front-Left Room) ===== -->
+<a-entity paint-palette="target: #easel-4" position="-5.1 0 -3.6" rotation="0 0 0"></a-entity>
+<a-entity paint-palette="target: #easel-5" position="-9.6 0 -0.9" rotation="0 90 0"></a-entity>
+<a-entity paint-palette="target: #easel-6" position="-6.9 0 3.6" rotation="0 180 0"></a-entity>
+
+
+
+
+
+<!-- Framed Paintings Inside Front-Left Room (Outer Wall X = -11, Z = 5 to -5) -->
+<a-entity position="-10.95 3.8 3.15" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#still-Life" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-10.95 3.8 0" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#mementoMori" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-10.95 3.8 -3.15" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#pineApple" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<!-- ===== FRONT-LEFT ROOM: PARTITION WALL (Z = -4.95, 3 Paintings) ===== -->
+<a-entity position="-9.15 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#dishwithPeaches" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-6 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#saintJermome" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-2.85 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#butterFly" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<!-- ===== FRONT-LEFT ROOM: FRONT WALL (Z = 4.95, 3 Paintings) ===== -->
+<a-entity position="-9.15 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#st.francisMeditation" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-6 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#vanitasStill-life" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="-2.85 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#penitentMagdalen" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+
+<!-- ===== FRONT-RIGHT ROOM WALL (X = 10.95, 3 Paintings) ===== -->
+<a-entity position="10.95 3.8 3.15" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#waterLiles" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="10.95 3.8 0" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#starryNight" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="10.95 3.8 -3.15" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#sunRise" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+
+<!-- ===== FRONT-RIGHT ROOM: PARTITION WALL (Z = -4.95, 3 Paintings) ===== -->
+<a-entity position="2.85 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#sunLight" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="6 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#twoSisters" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="9.15 3.8 -4.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#lightbetweenStorm" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<!-- ===== FRONT-RIGHT ROOM: FRONT WALL (Z = 4.95, 3 Paintings) ===== -->
+<a-entity position="2.85 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#youngwomenSewing" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="6 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#rushHour" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<a-entity position="9.15 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#womenPiano" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+</a-entity>
+
+<!-- ===== BACK-LEFT ROOM (ROOM 3): OUTER WALL (X = -10.95, 3 Paintings) ===== -->
+<a-entity position="-10.95 3.8 -6.85" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#cliffWalk" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-10.95 3.8 -10" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#abductionOfEuropa" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-10.95 3.8 -13.15" rotation="0 90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#river"  position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== BACK-LEFT ROOM (ROOM 3): PARTITION WALL (Z = -5.05, 3 Paintings) ===== -->
+<a-entity position="-9.15 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#ArrivalOftheTrain" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-6 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#ballerina" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-2.85 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#womenwithparasol" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== BACK-LEFT ROOM (ROOM 3): BACK WALL (Z = -14.95, 3 Paintings) ===== -->
+<a-entity position="-9.15 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#thegirlbytheWindow" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-6 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#boating" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="-2.85 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#TheBridgeatArgenteuil" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+
+<!-- ===== BACK-RIGHT ROOM (ROOM 4): OUTER WALL (X = 10.95, 3 Paintings) ===== -->
+<a-entity position="10.95 3.8 -6.85" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#childBath" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="10.95 3.8 -10" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#TheBeachatSainte-Adresse" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="10.95 3.8 -13.15" rotation="0 -90 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#Jo, La Belle Irlandaise" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== BACK-RIGHT ROOM (ROOM 4): PARTITION WALL (Z = -5.05, 3 Paintings) ===== -->
+<a-entity position="2.85 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#thenightWanderer" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="6 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#acityPark" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="9.15 3.8 -5.05" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#kissWindow" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== BACK-RIGHT ROOM (ROOM 4): BACK WALL (Z = -14.95, 3 Paintings) ===== -->
+<a-entity position="2.85 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#poppyField" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="6 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#thebanjoLesson" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<a-entity position="9.15 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#wheatField" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== CENTER FRONT WALL PAINTING (Between Rooms 1 & 2) ===== -->
+<a-entity position="0 3.8 4.95" rotation="0 180 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#monaLisa" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+<!-- ===== CENTER BACK WALL PAINTING (Between Rooms 3 & 4) ===== -->
+<a-entity position="0 3.8 -14.95" rotation="0 0 0">
+    <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
+    <a-plane src="#pearlEarring" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+</a-entity>
+
+
+<!-- ===== ART CHAIRS (Center Between Rooms) ===== -->
+
+<!-- Chair 1: Between Front-Left & Front-Right Rooms (Rooms 1 & 2) -->
+<a-entity id="art-chair-1"
+    gltf-model="#artChair"
+    position="0 0 0"
+    rotation="0 90 0"
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+<!-- Chair 2: Between Back-Left & Back-Right Rooms (Rooms 3 & 4) -->
+<a-entity clone-model="target: #art-chair-1"
+    position="0 0 -10"
+    rotation="0 90 0"
+    scale="0.15 0.15 0.15"
+    shadow="cast: true; receive: true">
+</a-entity>
+
+
+</a-scene>
+</body>
+
+</html>
