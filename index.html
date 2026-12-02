@@ -252,7 +252,7 @@
             this.currentAudio.play();
             this.updateStatus('Playing: ' + this.currentName);
           } else {
-            this.playTrack('#track1', 'Track 1');
+            this.playTrack('#soloviolinClassical', 'Solo Violin Classical');
           }
         },
 
@@ -540,97 +540,60 @@
 
     
 <a-assets>
-    <!-- Paintings -->
-    <a-asset-item id="saintJermome" src="/Assets/Images/Saint Jermome Writing.webp"></a-asset-item>
-    <a-asset-item id="waterLiles" src="/Assets/Images/Claude Monet. Water Lilies. 1840 - 1926. Oil on canvas..jpg"></a-asset-item>
-    <a-asset-item id="youngwomenSewing" src="Assets/Images/Young Women sewing .jpg"></a-asset-item>
-    <a-asset-item id="st.francisMeditation" src="Assets/Images/St. Francis in Meditation.png"></a-asset-item>
-    <a-asset-item id="sunLight" src="Assets/Images/Waterloo Bridge, Sunlight Effect.jpg"></a-asset-item>
-    <a-asset-item id="lightbetweenStorm" src="Assets/Images/The light bewteen storms (Cecile de Villiers).avif"></a-asset-item>
-    <a-asset-item id="twoSisters" src="Assets/Images/Two Sisters On the Terrace.jpg"></a-asset-item>
-    <a-asset-item id="womenPiano" src="Assets/Images/Woman at the Piano 1937.jpg"></a-asset-item>
-    <a-asset-item id="rushHour" src="Assets/Images/“Rush Hour” Robert Lyn Nelson.webp"></a-asset-item>
-    <a-asset-item id="starryNight" src="Assets/Images/“The Starry Night” by Vincent van Gogh at MOMA .jpg"></a-asset-item>
-    <a-asset-item id="penitentMagdalen" src="Assets/Images/The Penitent Magdalen.jpeg"></a-asset-item>
-    <a-asset-item id="vanitasStill-life" src="Assets/Images/Vanitas Still-life by Maria van Oosterwjick.jpg"></a-asset-item>
-    <a-asset-item id="still-Life" src="Assets/Images/Vanitas Still Life (David Bailly).jpg"></a-asset-item>
-    <a-asset-item id="pineApple" src="Assets/Images/Jan Frans van Dael, Still Life of Flowers in a Vase with a Pineapple, Peaches, and Grapes on a.webp"></a-asset-item>
-    <a-asset-item id="butterFly" src="Assets/Images/Ambrosius Bosschaert the Elder, A Still Life of Flowers in a Glass Flask on a Marble Ledge,.webp"></a-asset-item>
-    <a-asset-item id="abductionOfEuropa" src="Assets/Images/Noël-Nicolas Coypel- The Abduction of Europa, 1726–172.jpg"></a-asset-item>
-    <a-asset-item id="dishwithPeaches" src="Assets/Images/Dish with Peaches and Pears by Fede Galizia.jpg"></a-asset-item>
-    <a-asset-item id="ballerina" src="Assets/Images/Ballerina .webp"></a-asset-item>
-    <a-asset-item id="boating" src="Assets/Images/Boating Edouard Manet.jpeg"></a-asset-item>
-    <a-asset-item id="ArrivalOftheTrain" src="Assets/Images/Claude Monet. Arrival of the Normandy Train, Gare St.-Lazare. 1877. Oil on canvas. 23 ½ x 31 ½ in..jpg"></a-asset-item>
-    <a-asset-item id="cliffWalk" src="Assets/Images/Cliff Walk at Pourville.jpg"></a-asset-item>
-    <a-asset-item id="thegirlbytheWindow" src="Assets/Images/The Girl by the Window.jpg"></a-asset-item>
-    <a-asset-item id="river" src="Assets/Images/River .jpg"></a-asset-item>
-    <a-asset-item id="womenwithparasol" src="Assets/Images/Women with a parasol.jpg"></a-asset-item>
-    <a-asset-item id="TheBridgeatArgenteuil" src="Assets/Images/The Bridge at Argenteuil Jan 24 1983.jpg"></a-asset-item>
-    <a-asset-item id="childBath" src="Assets/Images/The Child’s Bath.jpg"></a-asset-item>
-    <a-asset-item id="TheBeachatSainte-Adresse" src="Assets/Images/The Beach at Sainte-Adresse.jpg"></a-asset-item>
-    <a-asset-item id="acityPark" src="Assets/Images/a city park .jpg"></a-asset-item>
-    <a-asset-item id="poppyField" src="Assets/Images/Poppy field (Giverny).jpg"></a-asset-item>
-    <a-asset-item id="wheatField" src="Assets/Images/Wheatfield with Crows.webp"></a-asset-item>
-    <a-asset-item id="Jo, La Belle Irlandaise" src="Assets/Images/Jo, La Belle Irlandaise.jpeg"></a-asset-item>
-    <a-asset-item id="thenightWanderer" src="Assets/Images/the Night Wanderer.jpg"></a-asset-item>
-    <a-asset-item id="thebanjoLesson" src="Assets/Images/Henry Ossawa Tanner, The Banjo Lesson.jpg"></a-asset-item>
-    <a-asset-item id="kissWindow" src="Assets/Images/The Kiss by Edvard Munch 1892.jpg"></a-asset-item>
-    <a-asset-item id="monaLisa" src="Assets/Images/mona lisa.webp"></a-asset-item>
-    <a-asset-item id="pearlEarring" src="Assets/Images/Girl with a Pearl Earring.jpg"></a-asset-item>
-
     <!-- Gallery Furniture -->
-    <a-asset-item id="sculptureModel" src="/Assets/Models /Scultpure platform .gltf"></a-asset-item>
-    <a-asset-item id="paintingStool" src="Assets/Models /Painting Stool New.gltf"></a-asset-item>
-    <a-asset-item id= "artChair" src="/Assets/Models /Art Chair.gltf"></a-asset-item>
-    <a-asset-item id="paintingStand" src="/Assets/Models /painting stand.gltf"></a-asset-item>
+    <a-asset-item id="sculptureModel" src="Assets/Models/Scultpure platform .gltf"></a-asset-item>
+    <a-asset-item id="paintingStool" src="Assets/Models/Painting Stool New.gltf"></a-asset-item>
+    <a-asset-item id= "artChair" src="Assets/Models/Art Chair.gltf"></a-asset-item>
+    <a-asset-item id="paintingStand" src="Assets/Models/painting stand.gltf"></a-asset-item>
 
 
     <!-- Piano Music Tracks -->
-    <audio id="soloviolinClassical" src="/Assets/Audio/Solo Violin Classical.mp3" preload="auto" loop></audio>
-    <audio id="Ethereal" src="/Assets/Audio/Ethereal.mp3" preload="auto" loop></audio>
-    <audio id="starrynightAudio" src="/Assets/Audio/Starry Night.mp3" preload="auto" loop></audio>
-    <audio id="clairdeLune" src="/Assets/Audio/Clair de Lune.mp3" preload="auto" loop></audio>
+    <audio id="soloviolinClassical" src="Assets/Audio/Solo Violin Classical.mp3" preload="auto" loop></audio>
+    <audio id="Ethereal" src="Assets/Audio/Ethereal.mp3" preload="auto" loop></audio>
+    <audio id="starrynightAudio" src="Assets/Audio/Starry Night.mp3" preload="auto" loop></audio>
+    <audio id="clairdeLune" src="Assets/Audio/Clair de Lune.mp3" preload="auto" loop></audio>
 
 
     <!-- Painting Image Textures -->
-    <img id="mementoMori" src="/Assets/Images/Memento Mori Painting .jpg">
-    <img id="sunRise" src="/Assets/Images/Sunrise.webp">
-    <img id="saintJermome" src="/Assets/Images/Saint Jermome Writing.webp">
-    <img id="waterLiles" src="/Assets/Images/Claude Monet. Water Lilies. 1840 - 1926. Oil on canvas..jpg">
-    <img id="youngwomenSewing" src="/Assets/Images/Young Women sewing .jpg">
-    <img id="st.francisMeditation" src="/Assets/Images/St. Francis in Meditation.png">
-    <img id="sunLight" src="/Assets/Images/Waterloo Bridge, Sunlight Effect.jpg">
-    <img id="twoSisters" src="/Assets/Images/Two Sisters On the Terrace.jpg">
-    <img id="womenPiano" src="/Assets/Images/Woman at the Piano 1937.jpg">
-    <img id="rushHour" src="/Assets/Images/“Rush Hour” Robert Lyn Nelson.webp">
-    <img id="starryNight" src="/Assets/Images/“The Starry Night” by Vincent van Gogh at MOMA .jpg">
-    <img id="penitentMagdalen" src="/Assets/Images/The Penitent Magdalen.jpeg">
-    <img id="vanitasStill-life" src="/Assets/Images/Vanitas Still-life by Maria van Oosterwjick.jpg">
-    <img id="still-Life" src="/Assets/Images/Vanitas Still Life (David Bailly).jpg">
-    <img id="pineApple" src="/Assets/Images/Jan Frans van Dael, Still Life of Flowers in a Vase with a Pineapple, Peaches, and Grapes on a.webp">
-    <img id="butterFly" src="/Assets/Images/Ambrosius Bosschaert the Elder, A Still Life of Flowers in a Glass Flask on a Marble Ledge,.webp">
-    <img id="dishwithPeaches" src="/Assets/Images/Dish with Peaches and Pears by Fede Galizia.jpg">
-    <img id="floorWood" src="/Assets/Images/Herringbone Parquet Teak Floor Albedo.tif">
-    <img id="abductionOfEuropa" src="/Assets/Images/Noël-Nicolas Coypel- The Abduction of Europa, 1726–172.jpg">
-    <img id="ballerina" src="/Assets/Images/Ballerina .webp">
-    <img id="boating" src="/Assets/Images/Boating Edouard Manet.jpeg">
-    <img id="ArrivalOftheTrain" src="/Assets/Images/Claude Monet. Arrival of the Normandy Train, Gare St.-Lazare. 1877. Oil on canvas. 23 ½ x 31 ½ in..jpg">
-    <img id="cliffWalk" src="/Assets/Images/Cliff Walk at Pourville.jpg">
-    <img id="thegirlbytheWindow" src="/Assets/Images/The Girl by the Window.jpg">
-    <img id="river" src="/Assets/Images/River .jpg">
-    <img id="womenwithparasol" src="/Assets/Images/Women with a parasol.jpg">
-    <img id="TheBridgeatArgenteuil" src="/Assets/Images/The Bridge at Argenteuil Jan 24 1983.jpg">
-    <img id="childBath" src="/Assets/Images/The Child’s Bath.jpg">
-    <img id="TheBeachatSainte-Adresse" src="/Assets/Images/The Beach at Sainte-Adresse.jpg">
-    <img id="acityPark" src="/Assets/Images/a city park .jpg">
-    <img id="poppyField" src="/Assets/Images/Poppy field (Giverny).jpg">
-    <img id="wheatField" src="/Assets/Images/Wheatfield with Crows.webp">
-    <img id="Jo, La Belle Irlandaise" src="/Assets/Images/Jo, La Belle Irlandaise.jpeg">
-    <img id="thenightWanderer" src="/Assets/Images/the Night Wanderer.jpg">
-    <img id="thebanjoLesson" src="/Assets/Images/Henry Ossawa Tanner, The Banjo Lesson.jpg">
-    <img id="kissWidow" src="/Assets/Images/The Kiss by Edvard Munch 1892.jpg">
-    <img id="monaLisa" src="/Assets/Images/mona lisa.webp">
-    <img id="pearlEarring" src="/Assets/Images/Girl with a Pearl Earring.jpg">
+    <img id="mementoMori" src="Assets/Images/Memento Mori Painting .jpg">
+    <img id="sunRise" src="Assets/Images/Sunrise.webp">
+    <img id="saintJermome" src="Assets/Images/Saint Jermome Writing.webp">
+    <img id="waterLiles" src="Assets/Images/Claude Monet. Water Lilies. 1840 - 1926. Oil on canvas..jpg">
+    <img id="youngwomenSewing" src="Assets/Images/Young Women sewing .jpg">
+    <img id="stFrancisMeditation" src="Assets/Images/St. Francis in Meditation.png">
+    <img id="sunLight" src="Assets/Images/Waterloo Bridge, Sunlight Effect.jpg">
+    <img id="twoSisters" src="Assets/Images/Two Sisters On the Terrace.jpg">
+    <img id="womenPiano" src="Assets/Images/Woman at the Piano 1937.jpg">
+    <img id="rushHour" src="Assets/Images/“Rush Hour” Robert Lyn Nelson.webp">
+    <img id="starryNight" src="Assets/Images/“The Starry Night” by Vincent van Gogh at MOMA .jpg">
+    <img id="penitentMagdalen" src="Assets/Images/The Penitent Magdalen.jpeg">
+    <img id="vanitasStill-life" src="Assets/Images/Vanitas Still-life by Maria van Oosterwjick.jpg">
+    <img id="still-Life" src="Assets/Images/Vanitas Still Life (David Bailly).jpg">
+    <img id="pineApple" src="Assets/Images/Jan Frans van Dael, Still Life of Flowers in a Vase with a Pineapple, Peaches, and Grapes on a.webp">
+    <img id="butterFly" src="Assets/Images/Ambrosius Bosschaert the Elder, A Still Life of Flowers in a Glass Flask on a Marble Ledge,.webp">
+    <img id="dishwithPeaches" src="Assets/Images/Dish with Peaches and Pears by Fede Galizia.jpg">
+    <img id="floorWood" src="Assets/Images/Herringbone Parquet Teak Floor Albedo.jpg">
+    <img id="abductionOfEuropa" src="Assets/Images/Abduction of Europa (Coypel).jpg">
+    <img id="ballerina" src="Assets/Images/Ballerina .webp">
+    <img id="boating" src="Assets/Images/Boating Edouard Manet.jpeg">
+    <img id="ArrivalOftheTrain" src="Assets/Images/Claude Monet. Arrival of the Normandy Train, Gare St.-Lazare. 1877. Oil on canvas. 23 ½ x 31 ½ in..jpg">
+    <img id="cliffWalk" src="Assets/Images/Cliff Walk at Pourville.jpg">
+    <img id="thegirlbytheWindow" src="Assets/Images/The Girl by the Window.jpg">
+    <img id="river" src="Assets/Images/River .jpg">
+    <img id="womenwithparasol" src="Assets/Images/Women with a parasol.jpg">
+    <img id="TheBridgeatArgenteuil" src="Assets/Images/The Bridge at Argenteuil Jan 24 1983.jpg">
+    <img id="childBath" src="Assets/Images/The Child’s Bath.jpg">
+    <img id="TheBeachatSainte-Adresse" src="Assets/Images/The Beach at Sainte-Adresse.jpg">
+    <img id="acityPark" src="Assets/Images/a city park .jpg">
+    <img id="poppyField" src="Assets/Images/Poppy field (Giverny).jpg">
+    <img id="wheatField" src="Assets/Images/Wheatfield with Crows.webp">
+    <img id="joLaBelleIrlandaise" src="Assets/Images/Jo, La Belle Irlandaise.jpeg">
+    <img id="thenightWanderer" src="Assets/Images/the Night Wanderer.jpg">
+    <img id="thebanjoLesson" src="Assets/Images/Henry Ossawa Tanner, The Banjo Lesson.jpg">
+    <img id="kissWindow" src="Assets/Images/The Kiss by Edvard Munch 1892.jpg">
+    <img id="monaLisa" src="Assets/Images/mona lisa.webp">
+    <img id="pearlEarring" src="Assets/Images/Girl with a Pearl Earring.jpg">
+    <img id="lightbetweenStorm" src="Assets/Images/The light bewteen storms (Cecile de Villiers).avif">
 </a-assets>
 
 <!-- Starting Camera Position (Next to Light Switches) -->
@@ -985,7 +948,7 @@
 <!-- ===== FRONT-LEFT ROOM: FRONT WALL (Z = 4.95, 3 Paintings) ===== -->
 <a-entity position="-9.15 3.8 4.95" rotation="0 180 0">
     <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
-    <a-plane src="#st.francisMeditation" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
+    <a-plane src="#stFrancisMeditation" position="0 0 0.035" width="2.4" height="1.8"></a-plane>
 </a-entity>
 
 <a-entity position="-6 3.8 4.95" rotation="0 180 0">
@@ -1110,7 +1073,7 @@
 
 <a-entity position="10.95 3.8 -13.15" rotation="0 -90 0">
     <a-box width="2.6" height="2.0" depth="0.06" color="#2E3436"></a-box>
-    <a-plane src="#Jo, La Belle Irlandaise" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
+    <a-plane src="#joLaBelleIrlandaise" position="0 0 0.035" width="2.4" height="1.8" color="#E5E5E5"></a-plane>
 </a-entity>
 
 <!-- ===== BACK-RIGHT ROOM (ROOM 4): PARTITION WALL (Z = -5.05, 3 Paintings) ===== -->
