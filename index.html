@@ -531,7 +531,129 @@
         }
       });
     </script>
-    
+
+<!-- Meta Quest 3 Thumbstick Locomotion -->
+    <script>
+      // Put this on the rig.
+      // LEFT stick = walk (in the direction you are looking)
+      // RIGHT stick = snap turn left/right
+      AFRAME.registerComponent('thumbstick-locomotion', {
+        schema: {
+          speed: { type: 'number', default: 2 },       // meters per second
+          deadzone: { type: 'number', default: 0.2 },  // ignore tiny stick drift
+          snapAngle: { type: 'number', default: 45 },  // degrees per snap turn
+          // Walls of the gallery (the player's head stays inside these)
+          minX: { type: 'number', default: -10.7 },
+          maxX: { type: 'number', default: 10.7 },
+          minZ: { type: 'number', default: -14.7 },
+          maxZ: { type: 'number', default: 4.7 },
+          // Center wall at z = -5 with a doorway between x = -1 and x = 1
+          wallZ: { type: 'number', default: -5 },
+          doorHalfWidth: { type: 'number', default: 0.75 },
+          wallPadding: { type: 'number', default: 0.3 }
+        },
+
+        init: function () {
+          this.moveX = 0;
+          this.moveY = 0;
+          this.turnReady = true;
+
+          this.camPos = new THREE.Vector3();
+          this.camQuat = new THREE.Quaternion();
+          this.forward = new THREE.Vector3();
+          this.right = new THREE.Vector3();
+          this.before = new THREE.Vector3();
+          this.after = new THREE.Vector3();
+
+          this.onLeftStick = this.onLeftStick.bind(this);
+          this.onRightStick = this.onRightStick.bind(this);
+
+          // Listen to the laser-controls hands inside the rig
+          this.el.querySelectorAll('[laser-controls]').forEach((hand) => {
+            const side = hand.getAttribute('laser-controls').hand;
+            if (side === 'left') hand.addEventListener('thumbstickmoved', this.onLeftStick);
+            if (side === 'right') hand.addEventListener('thumbstickmoved', this.onRightStick);
+          });
+        },
+
+        onLeftStick: function (evt) {
+          this.moveX = evt.detail.x;
+          this.moveY = evt.detail.y;
+        },
+
+        onRightStick: function (evt) {
+          const x = evt.detail.x;
+          if (this.turnReady && Math.abs(x) > 0.7) {
+            this.snapTurn(x > 0 ? -1 : 1); // push right = turn right
+            this.turnReady = false;
+          } else if (Math.abs(x) < 0.3) {
+            this.turnReady = true; // stick back to center, allow next turn
+          }
+        },
+
+        // Turn around the player's head (not the rig's center) so it feels natural
+        snapTurn: function (dir) {
+          const cam = this.el.querySelector('a-camera');
+          const rig = this.el.object3D;
+          cam.object3D.getWorldPosition(this.before);
+          rig.rotation.y += THREE.MathUtils.degToRad(this.data.snapAngle) * dir;
+          rig.updateMatrixWorld(true);
+          cam.object3D.getWorldPosition(this.after);
+          rig.position.x += this.before.x - this.after.x;
+          rig.position.z += this.before.z - this.after.z;
+        },
+
+        isBlocked: function (x, z) {
+          const d = this.data;
+          if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) return true;
+          const nearCenterWall = Math.abs(z - d.wallZ) < d.wallPadding;
+          const outsideDoorway = Math.abs(x) > d.doorHalfWidth;
+          return nearCenterWall && outsideDoorway;
+        },
+
+        tick: function (time, delta) {
+          const d = this.data;
+          let x = Math.abs(this.moveX) > d.deadzone ? this.moveX : 0;
+          let y = Math.abs(this.moveY) > d.deadzone ? this.moveY : 0;
+          if (!x && !y) return;
+
+          const cam = this.el.querySelector('a-camera');
+          if (!cam) return;
+          const dt = Math.min(delta, 100) / 1000;
+
+          // Flat (no up/down) forward and right directions from where the head looks
+          cam.object3D.getWorldQuaternion(this.camQuat);
+          this.forward.set(0, 0, -1).applyQuaternion(this.camQuat);
+          this.forward.y = 0;
+          this.forward.normalize();
+          this.right.set(1, 0, 0).applyQuaternion(this.camQuat);
+          this.right.y = 0;
+          this.right.normalize();
+
+          // Stick up gives y = -1, so flip it to walk forward
+          const step = d.speed * dt;
+          const dx = (this.forward.x * -y + this.right.x * x) * step;
+          const dz = (this.forward.z * -y + this.right.z * x) * step;
+
+          cam.object3D.getWorldPosition(this.camPos);
+          const hx = this.camPos.x;
+          const hz = this.camPos.z;
+          const rig = this.el.object3D;
+          const alreadyStuck = this.isBlocked(hx, hz); // lets you get free if you walked into a wall in real life
+
+          // Try the full move, then slide along walls one axis at a time
+          if (alreadyStuck || !this.isBlocked(hx + dx, hz + dz)) {
+            rig.position.x += dx;
+            rig.position.z += dz;
+          } else if (!this.isBlocked(hx + dx, hz)) {
+            rig.position.x += dx;
+          } else if (!this.isBlocked(hx, hz + dz)) {
+            rig.position.z += dz;
+          }
+        }
+      });
+    </script>
+
 </head>
 
 <body>
@@ -597,7 +719,7 @@
 </a-assets>
 
 <!-- Starting Camera Position (Next to Light Switches) -->
-<a-entity id="rig" position="0 0 -4.5" rotation="0 180 0">
+<a-entity id="rig" position="0 0 -4.5" rotation="0 180 0" thumbstick-locomotion="speed: 2; snapAngle: 45">
   <a-camera position="0 1.6 0"></a-camera>
   <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
   <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
